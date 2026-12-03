@@ -33,4 +33,4 @@ admissionRequest:
                       port:
                         number: 4848
 
-assertException: "'enonic.cloud/xp8.vhost.mapping.1.idproviders' annotation is no longer read: use 'enonic.cloud/xp8.vhost.mapping.1.idProvider.<IDPROVIDER>: default|enabled' for each id provider"
+assertException: "'enonic.cloud/xp8.vhost.mapping.1.idproviders' annotation is no longer read: list the id providers and their settings in 'enonic.cloud/xp8.vhost.mapping.1.idProvider', one '<IDPROVIDER>=default|enabled', '<IDPROVIDER>.flows=...' or '<IDPROVIDER>.authorizationServer=...' per line"

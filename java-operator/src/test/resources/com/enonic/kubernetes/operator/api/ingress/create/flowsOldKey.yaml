@@ -11,7 +11,8 @@ admissionRequest:
           enonic.cloud/ingress.cert.manage: "true"
           enonic.cloud/xp8.vhost.mapping.1.source: /
           enonic.cloud/xp8.vhost.mapping.1.target: /
-          enonic.cloud/xp8.vhost.mapping.1.idProvider.enonic-cloud: default
+          enonic.cloud/xp8.vhost.mapping.1.idProvider: |
+            enonic-cloud=default
           enonic.cloud/xp8.vhost.mapping.1.endpoint: management
           enonic.cloud/xp8.vhost.mapping.1.flows.enonic-cloud: autologin
       spec:
@@ -34,4 +35,4 @@ admissionRequest:
                       port:
                         number: 4848
 
-assertException: "'enonic.cloud/xp8.vhost.mapping.1.flows.enonic-cloud' annotation is no longer read: use 'enonic.cloud/xp8.vhost.mapping.1.idProvider.<IDPROVIDER>.flows'"
+assertException: "'enonic.cloud/xp8.vhost.mapping.1.flows.enonic-cloud' annotation is no longer read: list the id providers and their settings in 'enonic.cloud/xp8.vhost.mapping.1.idProvider', one '<IDPROVIDER>=default|enabled', '<IDPROVIDER>.flows=...' or '<IDPROVIDER>.authorizationServer=...' per line"

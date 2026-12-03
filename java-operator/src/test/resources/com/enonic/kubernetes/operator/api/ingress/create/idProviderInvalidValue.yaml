@@ -11,7 +11,8 @@ admissionRequest:
           enonic.cloud/ingress.cert.manage: "true"
           enonic.cloud/xp8.vhost.mapping.1.source: /
           enonic.cloud/xp8.vhost.mapping.1.target: /
-          enonic.cloud/xp8.vhost.mapping.1.idProvider.enonic-cloud: on
+          enonic.cloud/xp8.vhost.mapping.1.idProvider: |
+            enonic-cloud=primary
           enonic.cloud/xp8.vhost.mapping.1.endpoint: management
       spec:
         rules:
@@ -33,4 +34,4 @@ admissionRequest:
                       port:
                         number: 4848
 
-assertException: "'enonic.cloud/xp8.vhost.mapping.1.idProvider.enonic-cloud' annotation is 'on', not 'default' or 'enabled'"
+assertException: "id provider 'enonic-cloud' is 'primary', not 'default' or 'enabled' in 'enonic.cloud/xp8.vhost.mapping' annotation 'enonic.cloud/xp8.vhost.mapping.1.idProvider'"

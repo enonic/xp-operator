@@ -11,9 +11,10 @@ admissionRequest:
           enonic.cloud/ingress.cert.manage: "true"
           enonic.cloud/xp8.vhost.mapping.1.source: /
           enonic.cloud/xp8.vhost.mapping.1.target: /
-          enonic.cloud/xp8.vhost.mapping.1.idProvider.enonic-cloud: default
+          enonic.cloud/xp8.vhost.mapping.1.idProvider: |
+            enonic-cloud=default
+            enonic-cloud.authorizationServer=https://env.purplejs.io/_/idprovider/enonic-cloud?x=1
           enonic.cloud/xp8.vhost.mapping.1.endpoint: management
-          enonic.cloud/xp8.vhost.mapping.1.idProvider.enonic-cloud.authorizationServer: https://env.purplejs.io/_/idprovider/enonic-cloud?x=1
       spec:
         rules:
           - host: env-mgmt.purplejs.io

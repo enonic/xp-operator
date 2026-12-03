@@ -11,10 +11,11 @@ admissionRequest:
           enonic.cloud/ingress.cert.manage: "true"
           enonic.cloud/xp8.vhost.mapping.1.source: /
           enonic.cloud/xp8.vhost.mapping.1.target: /
-          enonic.cloud/xp8.vhost.mapping.1.idProvider.context: default
+          enonic.cloud/xp8.vhost.mapping.1.idProvider: |
+            context=default
+            context.flows=autologin,k8s
+            context.authorizationServer=https://env.purplejs.io/_/idprovider/context
           enonic.cloud/xp8.vhost.mapping.1.endpoint: management
-          enonic.cloud/xp8.vhost.mapping.1.idProvider.context.flows: autologin,k8s
-          enonic.cloud/xp8.vhost.mapping.1.idProvider.context.authorizationServer: https://env.purplejs.io/_/idprovider/context
           enonic.cloud/xp8.vhost.mapping.1.allow: role:system.admin
       spec:
         rules:
@@ -46,10 +47,11 @@ assertResult:
       enonic.cloud/ingress.cert.manage: "true"
       enonic.cloud/xp8.vhost.mapping.1.source: /
       enonic.cloud/xp8.vhost.mapping.1.target: /
-      enonic.cloud/xp8.vhost.mapping.1.idProvider.context: default
+      enonic.cloud/xp8.vhost.mapping.1.idProvider: |
+        context=default
+        context.flows=autologin,k8s
+        context.authorizationServer=https://env.purplejs.io/_/idprovider/context
       enonic.cloud/xp8.vhost.mapping.1.endpoint: management
-      enonic.cloud/xp8.vhost.mapping.1.idProvider.context.flows: autologin,k8s
-      enonic.cloud/xp8.vhost.mapping.1.idProvider.context.authorizationServer: https://env.purplejs.io/_/idprovider/context
       enonic.cloud/xp8.vhost.mapping.1.allow: role:system.admin
     labels:
       enonic.cloud/vhost-loaded: "false"

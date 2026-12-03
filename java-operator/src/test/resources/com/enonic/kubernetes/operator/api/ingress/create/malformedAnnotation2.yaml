@@ -10,7 +10,8 @@ admissionRequest:
         annotations:
           enonic.cloud/xp8.vhost.mapping.1.source: /
           enonic.cloud/xp8.vhost.mapping.1.targ: /admin
-          enonic.cloud/xp8.vhost.mapping.1.idProvider.system: default
+          enonic.cloud/xp8.vhost.mapping.1.idProvider: |
+            system=default
       spec:
         rules:
           - host: test-domain.purplejs.io
@@ -24,4 +25,4 @@ admissionRequest:
                       port:
                         number: 8080
 
-assertException: "malformed 'enonic.cloud/xp8.vhost.mapping' annotations"
+assertException: "'enonic.cloud/xp8.vhost.mapping.1.targ' annotation is not one of host, source, target, endpoint, allow, context, idProvider"

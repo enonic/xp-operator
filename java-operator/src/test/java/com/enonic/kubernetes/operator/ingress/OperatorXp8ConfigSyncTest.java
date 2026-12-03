@@ -21,7 +21,7 @@ class OperatorXp8ConfigSyncTest
     void webMapping()
     {
         Mapping m = single( Map.of( P + "host", "env.example.com", P + "source", "/", P + "target", "/admin",
-                                    P + "idProvider.enonic-cloud", "default", P + "idProvider.system", "enabled" ) );
+                                    P + "idProvider", "enonic-cloud=default\nsystem=enabled" ) );
 
         assertEquals( 8080, m.port() );
         assertTrue( m.appliesTo( "/", 8080 ) );
@@ -42,7 +42,7 @@ class OperatorXp8ConfigSyncTest
     void managementMapping()
     {
         Mapping m = single( Map.of( P + "host", "env-mgmt.example.com", P + "source", "/", P + "target", "/",
-                                    P + "idProvider.enonic-cloud", "enabled", P + "endpoint", "management", P + "idProvider.enonic-cloud.flows", "autologin,k8s",
+                                    P + "idProvider", "enonic-cloud=enabled\nenonic-cloud.flows=autologin,k8s", P + "endpoint", "management",
                                     P + "allow", "role:system.admin" ) );
 
         assertEquals( 4848, m.port() );
@@ -65,8 +65,11 @@ class OperatorXp8ConfigSyncTest
     void managementMappingWithAuthorizationServer()
     {
         Mapping m = single( Map.of( P + "host", "env-mgmt.example.com", P + "source", "/", P + "target", "/",
-                                    P + "idProvider.enonic-cloud", "enabled", P + "endpoint", "management", P + "idProvider.enonic-cloud.flows", "autologin",
-                                    P + "idProvider.enonic-cloud.authorizationServer", "https://env.example.com/_/idprovider/enonic-cloud" ) );
+                                    P + "idProvider", """
+                                        enonic-cloud=enabled
+                                        enonic-cloud.flows=autologin
+                                        enonic-cloud.authorizationServer=https://env.example.com/_/idprovider/enonic-cloud
+                                        """, P + "endpoint", "management" ) );
 
         assertEquals( """
 

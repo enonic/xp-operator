@@ -11,7 +11,6 @@ import io.fabric8.kubernetes.api.model.networking.v1.Ingress;
 import io.fabric8.kubernetes.api.model.networking.v1.IngressRule;
 import io.micronaut.context.event.ApplicationEventListener;
 import io.micronaut.runtime.server.event.ServerStartupEvent;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,13 +18,11 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import static com.enonic.kubernetes.common.Configuration.cfgBool;
@@ -94,60 +91,16 @@ public class OperatorXp8ConfigSync
             Function<String, String> g = ( k ) -> annotations.get( m + "." + k );
             try {
                 String name = m.replace( prefix, ingress.getMetadata().getName() + "-" );
-                result.add( new Mapping( name, g.apply( "host" ), g.apply( "source" ), g.apply( "target" ), idProviders( annotations, m ),
-                                            g.apply( "endpoint" ), g.apply( "allow" ), idProviderSetting( annotations, m, Mapping.FLOWS ),
-                                            idProviderSetting( annotations, m, Mapping.AUTHORIZATION_SERVER ),
-                                            Mapping.parseContext( g.apply( "context" ) ) ) );
+                Mapping.IdProviderSettings idProviders = Mapping.parseIdProviders( g.apply( Mapping.ID_PROVIDER ) );
+                result.add( new Mapping( name, g.apply( "host" ), g.apply( "source" ), g.apply( "target" ), idProviders.idProviders(),
+                                            g.apply( "endpoint" ), g.apply( "allow" ), idProviders.flows(),
+                                            idProviders.authorizationServers(), Mapping.parseContext( g.apply( "context" ) ) ) );
             } catch (Exception e) {
                 LOG.warn( String.format( "Invalid vhost mappings on ingress '%s'", ingress.getMetadata().getName() ) );
             }
         }
 
         return result;
-    }
-
-    private static Map<String, String> idProviders( final Map<String, String> annotations, final String mapping )
-    {
-        Map<String, String> values = new TreeMap<>();
-        idProviderKeys( annotations, mapping ).forEach( ( key, value ) -> {
-            if (key.setting() == null) {
-                values.put( key.idProvider(), value.trim() );
-            }
-        } );
-        return values;
-    }
-
-    private static Map<String, String> idProviderSetting( final Map<String, String> annotations, final String mapping,
-                                                          final String setting )
-    {
-        Map<String, String> values = new TreeMap<>();
-        idProviderKeys( annotations, mapping ).forEach( ( key, value ) -> {
-            if (setting.equals( key.setting() )) {
-                values.put( key.idProvider(), value );
-            }
-        } );
-        return values;
-    }
-
-    public record IdProviderKey(String idProvider, @Nullable String setting)
-    {
-    }
-
-    public static Map<IdProviderKey, String> idProviderKeys( final Map<String, String> annotations, final String mapping )
-    {
-        final String prefix = mapping + "." + Mapping.ID_PROVIDER + ".";
-        Map<IdProviderKey, String> keys = new LinkedHashMap<>();
-        for (Map.Entry<String, String> e : annotations.entrySet()) {
-            final String key = e.getKey();
-            if (!key.startsWith( prefix ) || key.length() == prefix.length()) {
-                continue;
-            }
-            final String rest = key.substring( prefix.length() );
-            final int dot = rest.indexOf( '.' );
-            keys.put( dot < 0 ? new IdProviderKey( rest, null ) : new IdProviderKey( rest.substring( 0, dot ), rest.substring( dot + 1 ) ),
-                      e.getValue() );
-        }
-        return keys;
     }
 
     public void handle( final String namespace )

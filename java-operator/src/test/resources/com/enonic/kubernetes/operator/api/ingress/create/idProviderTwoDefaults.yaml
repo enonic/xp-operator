@@ -11,8 +11,9 @@ admissionRequest:
           enonic.cloud/ingress.cert.manage: "true"
           enonic.cloud/xp8.vhost.mapping.1.source: /
           enonic.cloud/xp8.vhost.mapping.1.target: /
-          enonic.cloud/xp8.vhost.mapping.1.idProvider.enonic-cloud: default
-          enonic.cloud/xp8.vhost.mapping.1.idProvider.system: default
+          enonic.cloud/xp8.vhost.mapping.1.idProvider: |
+            enonic-cloud=default
+            system=default
           enonic.cloud/xp8.vhost.mapping.1.endpoint: management
       spec:
         rules:
@@ -34,4 +35,4 @@ admissionRequest:
                       port:
                         number: 4848
 
-assertException: "more than one id provider of mapping 'enonic.cloud/xp8.vhost.mapping.1' is 'default'"
+assertException: "more than one id provider is 'default' in 'enonic.cloud/xp8.vhost.mapping' annotation 'enonic.cloud/xp8.vhost.mapping.1.idProvider'"
