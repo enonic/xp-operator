@@ -42,7 +42,7 @@ class OperatorXp8ConfigSyncTest
     void managementMapping()
     {
         Mapping m = single( Map.of( P + "host", "env-mgmt.example.com", P + "source", "/", P + "target", "/", P + "idproviders",
-                                    "enonic-cloud", P + "endpoint", "management", P + "idprovider.enonic-cloud.flows", "autologin,k8s",
+                                    "enonic-cloud", P + "endpoint", "management", P + "idProvider.enonic-cloud.flows", "autologin,k8s",
                                     P + "allow", "role:system.admin" ) );
 
         assertEquals( 4848, m.port() );
@@ -65,8 +65,8 @@ class OperatorXp8ConfigSyncTest
     void managementMappingWithAuthorizationServer()
     {
         Mapping m = single( Map.of( P + "host", "env-mgmt.example.com", P + "source", "/", P + "target", "/", P + "idproviders",
-                                    "enonic-cloud", P + "endpoint", "management", P + "idprovider.enonic-cloud.flows", "autologin",
-                                    P + "idprovider.enonic-cloud.authorizationServer", "https://env.example.com/_/idprovider/enonic-cloud" ) );
+                                    "enonic-cloud", P + "endpoint", "management", P + "idProvider.enonic-cloud.flows", "autologin",
+                                    P + "idProvider.enonic-cloud.authorizationServer", "https://env.example.com/_/idprovider/enonic-cloud" ) );
 
         assertEquals( """
 

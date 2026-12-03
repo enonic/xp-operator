@@ -34,4 +34,4 @@ admissionRequest:
                       port:
                         number: 4848
 
-assertException: "'enonic.cloud/xp8.vhost.mapping.1.flows.enonic-cloud' annotation is no longer read: use 'enonic.cloud/xp8.vhost.mapping.1.idprovider.<IDPROVIDER>.flows'"
+assertException: "'enonic.cloud/xp8.vhost.mapping.1.flows.enonic-cloud' annotation is no longer read: use 'enonic.cloud/xp8.vhost.mapping.1.idProvider.<IDPROVIDER>.flows'"

@@ -36,7 +36,7 @@ public record Mapping(
 
     public static final String MANAGEMENT_ENDPOINT = "management";
 
-    public static final String ID_PROVIDER = "idprovider";
+    public static final String ID_PROVIDER = "idProvider";
 
     public static final String FLOWS = "flows";
 
