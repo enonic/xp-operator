@@ -81,7 +81,8 @@ metadata:
 
     enonic.cloud/xp8.vhost.mapping.my-mapping-admin.source: /admin
     enonic.cloud/xp8.vhost.mapping.my-mapping-admin.target: /admin
-    enonic.cloud/xp8.vhost.mapping.my-mapping-admin.idproviders: system
+    enonic.cloud/xp8.vhost.mapping.my-mapping-admin.idProvider: |
+      system=default
 spec:
   rules:
     - host: my-domain.com

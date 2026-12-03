@@ -23,7 +23,6 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import static com.enonic.kubernetes.common.Configuration.cfgBool;
@@ -92,27 +91,16 @@ public class OperatorXp8ConfigSync
             Function<String, String> g = ( k ) -> annotations.get( m + "." + k );
             try {
                 String name = m.replace( prefix, ingress.getMetadata().getName() + "-" );
-                result.add( new Mapping( name, g.apply( "host" ), g.apply( "source" ), g.apply( "target" ), g.apply( "idproviders" ),
-                                            g.apply( "endpoint" ), g.apply( "allow" ), byIdProvider( annotations, m + ".flows." ),
-                                            byIdProvider( annotations, m + ".authorizationServer." ),
-                                            Mapping.parseContext( g.apply( "context" ) ) ) );
+                Mapping.IdProviderSettings idProviders = Mapping.parseIdProviders( g.apply( Mapping.ID_PROVIDER ) );
+                result.add( new Mapping( name, g.apply( "host" ), g.apply( "source" ), g.apply( "target" ), idProviders.idProviders(),
+                                            g.apply( "endpoint" ), g.apply( "allow" ), idProviders.flows(),
+                                            idProviders.authorizationServers(), Mapping.parseContext( g.apply( "context" ) ) ) );
             } catch (Exception e) {
                 LOG.warn( String.format( "Invalid vhost mappings on ingress '%s'", ingress.getMetadata().getName() ) );
             }
         }
 
         return result;
-    }
-
-    private static Map<String, String> byIdProvider( final Map<String, String> annotations, final String keyPrefix )
-    {
-        Map<String, String> values = new TreeMap<>();
-        for (Map.Entry<String, String> e : annotations.entrySet()) {
-            if (e.getKey().startsWith( keyPrefix ) && e.getKey().length() > keyPrefix.length()) {
-                values.put( e.getKey().substring( keyPrefix.length() ), e.getValue() );
-            }
-        }
-        return values;
     }
 
     public void handle( final String namespace )
@@ -264,21 +252,17 @@ public class OperatorXp8ConfigSync
         if (m.endpoint() != null) {
             sb.append( String.format( "\nmapping.%s.endpoint=%s", m.name(), m.endpoint() ) );
         }
-        if (m.idProviders() != null) {
-            String postFix = "default";
-            for (String idProvider : m.idProviders().split( "," )) {
-                sb.append( "\n" );
-                sb.append( String.format( "mapping.%s.idProvider.%s=%s", m.name(), idProvider, postFix ) );
-                postFix = "enabled";
-                String flows = m.flows().get( idProvider );
-                if (flows != null) {
-                    sb.append( String.format( "\nmapping.%s.idProvider.%s.flows=%s", m.name(), idProvider, flows ) );
-                }
-                String authorizationServer = m.authorizationServers().get( idProvider );
-                if (authorizationServer != null) {
-                    sb.append( String.format( "\nmapping.%s.idProvider.%s.authorizationServer=%s", m.name(), idProvider,
-                                              authorizationServer ) );
-                }
+        for (Map.Entry<String, String> e : m.idProviders().entrySet()) {
+            final String idProvider = e.getKey();
+            sb.append( String.format( "\nmapping.%s.idProvider.%s=%s", m.name(), idProvider, e.getValue() ) );
+            String flows = m.flows().get( idProvider );
+            if (flows != null) {
+                sb.append( String.format( "\nmapping.%s.idProvider.%s.flows=%s", m.name(), idProvider, flows ) );
+            }
+            String authorizationServer = m.authorizationServers().get( idProvider );
+            if (authorizationServer != null) {
+                sb.append( String.format( "\nmapping.%s.idProvider.%s.authorizationServer=%s", m.name(), idProvider,
+                                          authorizationServer ) );
             }
         }
         if (m.allow() != null) {

@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -88,6 +89,54 @@ public class AdmissionApi
         return admissionReview;
     }
 
+    private static final List<String> MAPPING_KEYS =
+        List.of( "host", "source", "target", "endpoint", "allow", "context", Mapping.ID_PROVIDER );
+
+    private static final Set<String> LEGACY_MAPPING_KEYS = Set.of( "idproviders" );
+
+    private static void checkMappingKeys( final Map<String, String> annotations, final String vhostMapping )
+    {
+        for ( String key : annotations.keySet() )
+        {
+            if ( !key.startsWith( vhostMapping ) )
+            {
+                continue;
+            }
+            final String rest = key.substring( vhostMapping.length() );
+            final int dot = rest.indexOf( '.' );
+            final String setting = dot < 0 ? "" : rest.substring( dot + 1 );
+            Preconditions.checkArgument( dot > 0, String.format( "'%s' annotation is not '%s<MAPPING_NAME>.<KEY>'", key, vhostMapping ) );
+            final String mapping = vhostMapping + rest.substring( 0, dot );
+            Preconditions.checkArgument( !LEGACY_MAPPING_KEYS.contains( setting ) && !setting.startsWith( Mapping.FLOWS + "." ) &&
+                                             !setting.startsWith( Mapping.AUTHORIZATION_SERVER + "." ), String.format(
+                "'%s' annotation is no longer read: list the id providers and their settings in '%s.%s', one '<IDPROVIDER>=%s|%s', " +
+                    "'<IDPROVIDER>.%s=...' or '<IDPROVIDER>.%s=...' per line", key, mapping, Mapping.ID_PROVIDER, Mapping.DEFAULT,
+                Mapping.ENABLED, Mapping.FLOWS, Mapping.AUTHORIZATION_SERVER ) );
+            Preconditions.checkArgument( MAPPING_KEYS.contains( setting ),
+                                         String.format( "'%s' annotation is not one of %s", key, String.join( ", ", MAPPING_KEYS ) ) );
+            Preconditions.checkArgument( annotations.containsKey( mapping + ".source" ),
+                                         String.format( "'%s' annotation belongs to a mapping without '%s.source'", key, mapping ) );
+        }
+    }
+
+    private static void checkParses( final Map<String, String> annotations, final String key, final Consumer<String> parse )
+    {
+        final String value = annotations.get( key );
+        if ( value == null )
+        {
+            return;
+        }
+        try
+        {
+            parse.accept( value );
+        }
+        catch ( IllegalArgumentException ex )
+        {
+            throw new IllegalArgumentException(
+                String.format( "%s in 'enonic.cloud/xp8.vhost.mapping' annotation '%s'", ex.getMessage(), key ) );
+        }
+    }
+
     private void ingress( AdmissionReview admissionReview )
     {
         final AdmissionOperation op = getOperation( admissionReview );
@@ -105,27 +154,17 @@ public class AdmissionApi
         }
 
         final Map<String, String> annotations = newIngress.getMetadata().getAnnotations();
+        final String vhostMapping = cfgStr( "operator.charts.values.annotationKeys.vhostMapping" );
+        checkMappingKeys( annotations, vhostMapping );
         for ( String key : annotations.keySet() )
         {
-            if ( !key.startsWith( cfgStr( "operator.charts.values.annotationKeys.vhostMapping" ) ) || !key.endsWith( ".source" ) )
+            if ( !key.startsWith( vhostMapping ) || !key.endsWith( ".source" ) )
             {
                 continue;
             }
-            final String contextKey = key.substring( 0, key.length() - ".source".length() ) + ".context";
-            final String context = annotations.get( contextKey );
-            if ( context == null )
-            {
-                continue;
-            }
-            try
-            {
-                Mapping.parseContext( context );
-            }
-            catch ( IllegalArgumentException ex )
-            {
-                throw new IllegalArgumentException(
-                    String.format( "%s in 'enonic.cloud/xp8.vhost.mapping' annotation '%s'", ex.getMessage(), contextKey ) );
-            }
+            final String mapping = key.substring( 0, key.length() - ".source".length() );
+            checkParses( annotations, mapping + ".context", Mapping::parseContext );
+            checkParses( annotations, mapping + "." + Mapping.ID_PROVIDER, Mapping::parseIdProviders );
         }
 
         final Set<Mapping> mappings = getAnnotationMappings( newIngress );
@@ -137,19 +176,8 @@ public class AdmissionApi
                                          String.format( "endpoint '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation is not '%s'",
                                                         m.endpoint(), Mapping.MANAGEMENT_ENDPOINT ) );
 
-            Set<String> idProviders =
-                m.idProviders() == null ? Set.of() : Set.of( m.idProviders().split( "," ) );
-            for ( String idProvider : m.flows().keySet() )
-            {
-                Preconditions.checkArgument( idProviders.contains( idProvider ), String.format(
-                    "flows for id provider '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation, which its idproviders do not list",
-                    idProvider ) );
-            }
             for ( Map.Entry<String, String> e : m.authorizationServers().entrySet() )
             {
-                Preconditions.checkArgument( idProviders.contains( e.getKey() ), String.format(
-                    "authorizationServer for id provider '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation, which its idproviders do not list",
-                    e.getKey() ) );
                 Preconditions.checkArgument( isIssuerUrl( e.getValue() ), String.format(
                     "authorizationServer '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation is not an http or https URL without query or fragment",
                     e.getValue() ) );
