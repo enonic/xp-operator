@@ -66,7 +66,7 @@ class OperatorXp8ConfigSyncTest
     {
         Mapping m = single( Map.of( P + "host", "env-mgmt.example.com", P + "source", "/", P + "target", "/", P + "idproviders",
                                     "enonic-cloud", P + "endpoint", "management", P + "idprovider.enonic-cloud.flows", "autologin",
-                                    P + "idprovider.enonic-cloud.authorizationserver", "https://env.example.com/_/idprovider/enonic-cloud" ) );
+                                    P + "idprovider.enonic-cloud.authorizationServer", "https://env.example.com/_/idprovider/enonic-cloud" ) );
 
         assertEquals( """
 

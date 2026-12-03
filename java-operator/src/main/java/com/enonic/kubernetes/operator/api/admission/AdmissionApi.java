@@ -38,7 +38,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -94,11 +93,10 @@ public class AdmissionApi
         final String idProviderPrefix = mapping + "." + Mapping.ID_PROVIDER + ".";
         for ( String key : annotations.keySet() )
         {
-            for ( String setting : List.of( Mapping.FLOWS, "authorizationServer" ) )
+            for ( String setting : List.of( Mapping.FLOWS, Mapping.AUTHORIZATION_SERVER ) )
             {
                 Preconditions.checkArgument( !key.startsWith( mapping + "." + setting + "." ), String.format(
-                    "'%s' annotation is no longer read: use '%s<IDPROVIDER>.%s'", key, idProviderPrefix,
-                    setting.toLowerCase( Locale.ROOT ) ) );
+                    "'%s' annotation is no longer read: use '%s<IDPROVIDER>.%s'", key, idProviderPrefix, setting ) );
             }
             if ( !key.startsWith( idProviderPrefix ) )
             {
@@ -176,10 +174,10 @@ public class AdmissionApi
             for ( Map.Entry<String, String> e : m.authorizationServers().entrySet() )
             {
                 Preconditions.checkArgument( idProviders.contains( e.getKey() ), String.format(
-                    "authorizationserver for id provider '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation, which its idproviders do not list",
+                    "authorizationServer for id provider '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation, which its idproviders do not list",
                     e.getKey() ) );
                 Preconditions.checkArgument( isIssuerUrl( e.getValue() ), String.format(
-                    "authorizationserver '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation is not an http or https URL without query or fragment",
+                    "authorizationServer '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation is not an http or https URL without query or fragment",
                     e.getValue() ) );
             }
 

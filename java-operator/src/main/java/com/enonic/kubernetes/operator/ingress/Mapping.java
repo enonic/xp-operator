@@ -40,7 +40,7 @@ public record Mapping(
 
     public static final String FLOWS = "flows";
 
-    public static final String AUTHORIZATION_SERVER = "authorizationserver";
+    public static final String AUTHORIZATION_SERVER = "authorizationServer";
 
     public static final int WEB_PORT = 8080;
 

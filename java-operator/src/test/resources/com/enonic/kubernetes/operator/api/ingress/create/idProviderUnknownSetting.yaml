@@ -13,7 +13,7 @@ admissionRequest:
           enonic.cloud/xp8.vhost.mapping.1.target: /
           enonic.cloud/xp8.vhost.mapping.1.idproviders: enonic-cloud
           enonic.cloud/xp8.vhost.mapping.1.endpoint: management
-          enonic.cloud/xp8.vhost.mapping.1.idprovider.enonic-cloud.authorizationServer: https://env.purplejs.io/_/idprovider/enonic-cloud
+          enonic.cloud/xp8.vhost.mapping.1.idprovider.enonic-cloud.authorization-server: https://env.purplejs.io/_/idprovider/enonic-cloud
       spec:
         rules:
           - host: env-mgmt.purplejs.io
@@ -34,4 +34,4 @@ admissionRequest:
                       port:
                         number: 4848
 
-assertException: "'enonic.cloud/xp8.vhost.mapping.1.idprovider.enonic-cloud.authorizationServer' annotation is not 'enonic.cloud/xp8.vhost.mapping.1.idprovider.<IDPROVIDER>.flows' or 'enonic.cloud/xp8.vhost.mapping.1.idprovider.<IDPROVIDER>.authorizationserver'"
+assertException: "'enonic.cloud/xp8.vhost.mapping.1.idprovider.enonic-cloud.authorization-server' annotation is not 'enonic.cloud/xp8.vhost.mapping.1.idprovider.<IDPROVIDER>.flows' or 'enonic.cloud/xp8.vhost.mapping.1.idprovider.<IDPROVIDER>.authorizationServer'"
