@@ -13,7 +13,7 @@ admissionRequest:
           enonic.cloud/xp8.vhost.mapping.1.target: /
           enonic.cloud/xp8.vhost.mapping.1.idproviders: enonic-cloud
           enonic.cloud/xp8.vhost.mapping.1.endpoint: management
-          enonic.cloud/xp8.vhost.mapping.1.flows.system: autologin
+          enonic.cloud/xp8.vhost.mapping.1.idprovider.system.flows: autologin
       spec:
         rules:
           - host: env-mgmt.purplejs.io

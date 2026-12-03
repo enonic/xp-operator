@@ -93,8 +93,8 @@ public class OperatorXp8ConfigSync
             try {
                 String name = m.replace( prefix, ingress.getMetadata().getName() + "-" );
                 result.add( new Mapping( name, g.apply( "host" ), g.apply( "source" ), g.apply( "target" ), g.apply( "idproviders" ),
-                                            g.apply( "endpoint" ), g.apply( "allow" ), byIdProvider( annotations, m + ".flows." ),
-                                            byIdProvider( annotations, m + ".authorizationServer." ),
+                                            g.apply( "endpoint" ), g.apply( "allow" ), idProviderSetting( annotations, m, Mapping.FLOWS ),
+                                            idProviderSetting( annotations, m, Mapping.AUTHORIZATION_SERVER ),
                                             Mapping.parseContext( g.apply( "context" ) ) ) );
             } catch (Exception e) {
                 LOG.warn( String.format( "Invalid vhost mappings on ingress '%s'", ingress.getMetadata().getName() ) );
@@ -104,12 +104,16 @@ public class OperatorXp8ConfigSync
         return result;
     }
 
-    private static Map<String, String> byIdProvider( final Map<String, String> annotations, final String keyPrefix )
+    private static Map<String, String> idProviderSetting( final Map<String, String> annotations, final String mapping,
+                                                          final String setting )
     {
+        final String prefix = mapping + "." + Mapping.ID_PROVIDER + ".";
+        final String suffix = "." + setting;
         Map<String, String> values = new TreeMap<>();
         for (Map.Entry<String, String> e : annotations.entrySet()) {
-            if (e.getKey().startsWith( keyPrefix ) && e.getKey().length() > keyPrefix.length()) {
-                values.put( e.getKey().substring( keyPrefix.length() ), e.getValue() );
+            final String key = e.getKey();
+            if (key.startsWith( prefix ) && key.endsWith( suffix ) && key.length() > prefix.length() + suffix.length()) {
+                values.put( key.substring( prefix.length(), key.length() - suffix.length() ), e.getValue() );
             }
         }
         return values;

@@ -36,6 +36,12 @@ public record Mapping(
 
     public static final String MANAGEMENT_ENDPOINT = "management";
 
+    public static final String ID_PROVIDER = "idprovider";
+
+    public static final String FLOWS = "flows";
+
+    public static final String AUTHORIZATION_SERVER = "authorizationserver";
+
     public static final int WEB_PORT = 8080;
 
     public static final int MANAGEMENT_PORT = 4848;

@@ -38,6 +38,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -88,6 +89,31 @@ public class AdmissionApi
         return admissionReview;
     }
 
+    private static void checkIdProviderKeys( final Map<String, String> annotations, final String mapping )
+    {
+        final String idProviderPrefix = mapping + "." + Mapping.ID_PROVIDER + ".";
+        for ( String key : annotations.keySet() )
+        {
+            for ( String setting : List.of( Mapping.FLOWS, "authorizationServer" ) )
+            {
+                Preconditions.checkArgument( !key.startsWith( mapping + "." + setting + "." ), String.format(
+                    "'%s' annotation is no longer read: use '%s<IDPROVIDER>.%s'", key, idProviderPrefix,
+                    setting.toLowerCase( Locale.ROOT ) ) );
+            }
+            if ( !key.startsWith( idProviderPrefix ) )
+            {
+                continue;
+            }
+            final String rest = key.substring( idProviderPrefix.length() );
+            final int dot = rest.lastIndexOf( '.' );
+            final String setting = dot < 0 ? "" : rest.substring( dot + 1 );
+            Preconditions.checkArgument( dot > 0 && ( Mapping.FLOWS.equals( setting ) || Mapping.AUTHORIZATION_SERVER.equals( setting ) ),
+                                         String.format( "'%s' annotation is not '%s<IDPROVIDER>.%s' or '%s<IDPROVIDER>.%s'", key,
+                                                        idProviderPrefix, Mapping.FLOWS, idProviderPrefix,
+                                                        Mapping.AUTHORIZATION_SERVER ) );
+        }
+    }
+
     private void ingress( AdmissionReview admissionReview )
     {
         final AdmissionOperation op = getOperation( admissionReview );
@@ -111,7 +137,9 @@ public class AdmissionApi
             {
                 continue;
             }
-            final String contextKey = key.substring( 0, key.length() - ".source".length() ) + ".context";
+            final String mapping = key.substring( 0, key.length() - ".source".length() );
+            checkIdProviderKeys( annotations, mapping );
+            final String contextKey = mapping + ".context";
             final String context = annotations.get( contextKey );
             if ( context == null )
             {
@@ -148,10 +176,10 @@ public class AdmissionApi
             for ( Map.Entry<String, String> e : m.authorizationServers().entrySet() )
             {
                 Preconditions.checkArgument( idProviders.contains( e.getKey() ), String.format(
-                    "authorizationServer for id provider '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation, which its idproviders do not list",
+                    "authorizationserver for id provider '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation, which its idproviders do not list",
                     e.getKey() ) );
                 Preconditions.checkArgument( isIssuerUrl( e.getValue() ), String.format(
-                    "authorizationServer '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation is not an http or https URL without query or fragment",
+                    "authorizationserver '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation is not an http or https URL without query or fragment",
                     e.getValue() ) );
             }
 
