@@ -873,6 +873,46 @@ One important thing to remember is that, if there are several initContainers def
 <p>This configuration means the APP_CONFIG environment variable will be set to the value of the <code>log_level</code> key in the <code>app-config</code> ConfigMap.</p>
 </div>
 </div>
+<div class="sect3">
+<h4 id="secretmounts"><a class="link" href="#secretmounts">secretMounts</a></h4>
+<div class="paragraph">
+<p>Mounts Kubernetes Secrets as files into the XP container of every pod in the node group. Use it for credentials that an application reads from a file, such as a service account key, instead of passing them as environment variables. The Secret must exist in the namespace of the Xp7Deployment.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-yaml" data-lang="yaml">secretMounts:
+  - name: juke-key
+    secretName: juke-service-account-key
+    mountPath: /enonic-xp/home/keys
+  - name: tls-pair
+    secretName: my-tls
+    mountPath: /etc/tls
+    optional: true</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Every key of the Secret becomes a file in <code>mountPath</code> with mode <code>0440</code>: read-only, and readable by the XP process and no other user. A secret mount has these properties:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>name</code>: The name of the volume. It must be unique in the node group and must not clash with the names of <code>dirs</code>, <code>volumes</code> or <code>disks</code>.</p>
+</li>
+<li>
+<p><code>secretName</code>: The name of the Secret to mount.</p>
+</li>
+<li>
+<p><code>mountPath</code>: The directory in the XP container where the files of the Secret appear.</p>
+</li>
+<li>
+<p><code>optional</code>: Whether the pod may start when the Secret does not exist. Defaults to <code>false</code>.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>Kubernetes updates the mounted files when the Secret changes, so an application that rereads its file picks up a rotated key without a restart.</p>
+</div>
+</div>
 </div>
 <div class="sect2">
 <h3 id="xp7config"><a class="link" href="#xp7config">Xp7Config</a></h3>
@@ -1593,7 +1633,7 @@ ingress.networking.k8s.io/my-domain-com-admin created</code></pre>
 </div>
 <div id="footer">
 <div id="footer-text">
-Last updated 2026-11-19 08:45:52 UTC
+Last updated 2026-12-03 08:51:34 UTC
 </div>
 </div>
 </body>
