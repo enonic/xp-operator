@@ -15,6 +15,7 @@ import com.enonic.kubernetes.crd.v1.xp8deploymentspec.nodegroups.resources.Volum
 import com.enonic.kubernetes.operator.api.AdmissionOperation;
 import com.enonic.kubernetes.operator.api.BaseAdmissionApi;
 import com.enonic.kubernetes.operator.ingress.Mapping;
+import com.enonic.kubernetes.operator.ingress.OperatorXp8ConfigSync.IdProviderKey;
 
 import tools.jackson.core.JacksonException;
 import com.enonic.kubernetes.common.Preconditions;
@@ -56,6 +57,7 @@ import static com.enonic.kubernetes.kubernetes.Predicates.inSameNamespaceAs;
 import static com.enonic.kubernetes.kubernetes.Predicates.matchAnnotationPrefix;
 import static com.enonic.kubernetes.kubernetes.Predicates.withName;
 import static com.enonic.kubernetes.operator.ingress.OperatorXp8ConfigSync.getAnnotationMappings;
+import static com.enonic.kubernetes.operator.ingress.OperatorXp8ConfigSync.idProviderKeys;
 
 @Controller("/apis/operator.enonic.cloud/v1")
 public class AdmissionApi
@@ -93,23 +95,40 @@ public class AdmissionApi
         final String idProviderPrefix = mapping + "." + Mapping.ID_PROVIDER + ".";
         for ( String key : annotations.keySet() )
         {
+            Preconditions.checkArgument( !key.equals( mapping + ".idproviders" ), String.format(
+                "'%s' annotation is no longer read: use '%s<IDPROVIDER>: %s|%s' for each id provider", key, idProviderPrefix,
+                Mapping.DEFAULT, Mapping.ENABLED ) );
             for ( String setting : List.of( Mapping.FLOWS, Mapping.AUTHORIZATION_SERVER ) )
             {
                 Preconditions.checkArgument( !key.startsWith( mapping + "." + setting + "." ), String.format(
                     "'%s' annotation is no longer read: use '%s<IDPROVIDER>.%s'", key, idProviderPrefix, setting ) );
             }
-            if ( !key.startsWith( idProviderPrefix ) )
+        }
+
+        int defaults = 0;
+        for ( Map.Entry<IdProviderKey, String> e : idProviderKeys( annotations, mapping ).entrySet() )
+        {
+            final String key = idProviderPrefix + e.getKey().idProvider() + ( e.getKey().setting() == null ? "" : "." + e.getKey().setting() );
+            final String setting = e.getKey().setting();
+            if ( setting == null )
             {
+                final String value = e.getValue().trim();
+                Preconditions.checkArgument( Mapping.DEFAULT.equals( value ) || Mapping.ENABLED.equals( value ),
+                                             String.format( "'%s' annotation is '%s', not '%s' or '%s'", key, value, Mapping.DEFAULT,
+                                                            Mapping.ENABLED ) );
+                if ( Mapping.DEFAULT.equals( value ) )
+                {
+                    defaults++;
+                }
                 continue;
             }
-            final String rest = key.substring( idProviderPrefix.length() );
-            final int dot = rest.lastIndexOf( '.' );
-            final String setting = dot < 0 ? "" : rest.substring( dot + 1 );
-            Preconditions.checkArgument( dot > 0 && ( Mapping.FLOWS.equals( setting ) || Mapping.AUTHORIZATION_SERVER.equals( setting ) ),
+            Preconditions.checkArgument( Mapping.FLOWS.equals( setting ) || Mapping.AUTHORIZATION_SERVER.equals( setting ),
                                          String.format( "'%s' annotation is not '%s<IDPROVIDER>.%s' or '%s<IDPROVIDER>.%s'", key,
                                                         idProviderPrefix, Mapping.FLOWS, idProviderPrefix,
                                                         Mapping.AUTHORIZATION_SERVER ) );
         }
+        Preconditions.checkArgument( defaults <= 1, String.format( "more than one id provider of mapping '%s' is '%s'", mapping,
+                                                                   Mapping.DEFAULT ) );
     }
 
     private void ingress( AdmissionReview admissionReview )
@@ -163,18 +182,17 @@ public class AdmissionApi
                                          String.format( "endpoint '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation is not '%s'",
                                                         m.endpoint(), Mapping.MANAGEMENT_ENDPOINT ) );
 
-            Set<String> idProviders =
-                m.idProviders() == null ? Set.of() : Set.of( m.idProviders().split( "," ) );
+            Set<String> idProviders = m.idProviders().keySet();
             for ( String idProvider : m.flows().keySet() )
             {
                 Preconditions.checkArgument( idProviders.contains( idProvider ), String.format(
-                    "flows for id provider '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation, which its idproviders do not list",
+                    "flows for id provider '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation, which the mapping does not turn on",
                     idProvider ) );
             }
             for ( Map.Entry<String, String> e : m.authorizationServers().entrySet() )
             {
                 Preconditions.checkArgument( idProviders.contains( e.getKey() ), String.format(
-                    "authorizationServer for id provider '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation, which its idproviders do not list",
+                    "authorizationServer for id provider '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation, which the mapping does not turn on",
                     e.getKey() ) );
                 Preconditions.checkArgument( isIssuerUrl( e.getValue() ), String.format(
                     "authorizationServer '%s' in 'enonic.cloud/xp8.vhost.mapping' annotation is not an http or https URL without query or fragment",

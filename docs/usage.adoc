@@ -438,8 +438,11 @@ To expose your XP instance outside the K8s cluster, the operator uses standard k
 ----
 enonic.cloud/xp8.vhost.mapping.<MAPPING_NAME>.source: /admin
 enonic.cloud/xp8.vhost.mapping.<MAPPING_NAME>.target: /admin
-enonic.cloud/xp8.vhost.mapping.<MAPPING_NAME>.idproviders: <DEFAULT_IDPROVIDER>,<OTHER_ENABLED_IDPROVIDER>
+enonic.cloud/xp8.vhost.mapping.<MAPPING_NAME>.idProvider.<IDPROVIDER>: default
+enonic.cloud/xp8.vhost.mapping.<MAPPING_NAME>.idProvider.<OTHER_IDPROVIDER>: enabled
 ----
+
+Each id provider of a mapping is turned on with `idProvider.<IDPROVIDER>`, as XP's `mapping.<NAME>.idProvider.<IDPROVIDER>`: `default` or `enabled`. At most one is `default`, and a mapping needs none: XP's default id provider is the one whose login page an unauthenticated request is sent to, and the one used where no id provider is named.
 
 
 A very important thing to keep in mind is that the annotation `enonic.cloud/xp8.vhost.mapping.<MAPPING_NAME>.source` has to match a defined `spec.rules[?].http.paths[?].path` in the same ingress. That is so the operator knows what node groups it needs to update. That brings us to the second point. The `spec.rules[?].http.paths[?].backend.serviceName` has to match a node group name defined in your Xp8Deployment.
@@ -462,7 +465,7 @@ metadata:
     enonic.cloud/xp8.vhost.mapping.my-mapping-admin.host: my-domain.com
     enonic.cloud/xp8.vhost.mapping.my-mapping-admin.source: /admin
     enonic.cloud/xp8.vhost.mapping.my-mapping-admin.target: /admin
-    enonic.cloud/xp8.vhost.mapping.my-mapping-admin.idproviders: system
+    enonic.cloud/xp8.vhost.mapping.my-mapping-admin.idProvider.system: default
 spec:
   rules:
     - host: my-domain.com
@@ -494,18 +497,18 @@ A mapping can serve XP's management endpoint instead of the web one. It then app
 enonic.cloud/xp8.vhost.mapping.<MAPPING_NAME>.source: /
 enonic.cloud/xp8.vhost.mapping.<MAPPING_NAME>.target: /
 enonic.cloud/xp8.vhost.mapping.<MAPPING_NAME>.endpoint: management
-enonic.cloud/xp8.vhost.mapping.<MAPPING_NAME>.idproviders: <DEFAULT_IDPROVIDER>
-enonic.cloud/xp8.vhost.mapping.<MAPPING_NAME>.idProvider.<DEFAULT_IDPROVIDER>.flows: autologin,k8s
+enonic.cloud/xp8.vhost.mapping.<MAPPING_NAME>.idProvider.<IDPROVIDER>: enabled
+enonic.cloud/xp8.vhost.mapping.<MAPPING_NAME>.idProvider.<IDPROVIDER>.flows: autologin,k8s
 enonic.cloud/xp8.vhost.mapping.<MAPPING_NAME>.allow: role:system.admin
 ----
 
-`endpoint` accepts only `management`. Settings of one id provider are grouped under `idProvider.<IDPROVIDER>.`, as XP's vhost configuration groups them under `mapping.<NAME>.idProvider.<IDPROVIDER>.`; the id provider must be listed in `idproviders`, and a key under `idProvider.<IDPROVIDER>.` other than `flows` or `authorizationServer` is refused. `flows` and `allow` also work on a web mapping.
+`endpoint` accepts only `management`. A management mapping has no interactive login, so its id providers are `enabled`, not `default`. Settings of one id provider are grouped under `idProvider.<IDPROVIDER>.`, as XP's vhost configuration groups them under `mapping.<NAME>.idProvider.<IDPROVIDER>.`; the id provider must be turned on with `idProvider.<IDPROVIDER>`, and a key under `idProvider.<IDPROVIDER>.` other than `flows` or `authorizationServer` is refused. `flows` and `allow` also work on a web mapping.
 
 A management mapping issues no tokens itself. For OAuth discovery it can name the authorization server where a token for it is issued, by its issuer URL: an id provider on a web mapping that serves its `device` or `code` flow, or an external OAuth provider whose tokens the id provider accepts:
 
 [source,yaml]
 ----
-enonic.cloud/xp8.vhost.mapping.<MAPPING_NAME>.idProvider.<DEFAULT_IDPROVIDER>.authorizationServer: https://admin.example.com/_/idprovider/<DEFAULT_IDPROVIDER>
+enonic.cloud/xp8.vhost.mapping.<MAPPING_NAME>.idProvider.<IDPROVIDER>.authorizationServer: https://admin.example.com/_/idprovider/<IDPROVIDER>
 ----
 
 Its value must be an http or https URL without query or fragment. It becomes `mapping.<NAME>.idProvider.<IDPROVIDER>.authorizationServer` in the vhost configuration, which XP reads from the version that added OAuth discovery on management mappings (enonic/xp#12604).

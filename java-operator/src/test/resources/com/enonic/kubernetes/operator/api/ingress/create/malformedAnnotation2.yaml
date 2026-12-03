@@ -10,7 +10,7 @@ admissionRequest:
         annotations:
           enonic.cloud/xp8.vhost.mapping.1.source: /
           enonic.cloud/xp8.vhost.mapping.1.targ: /admin
-          enonic.cloud/xp8.vhost.mapping.1.idproviders: system
+          enonic.cloud/xp8.vhost.mapping.1.idProvider.system: default
       spec:
         rules:
           - host: test-domain.purplejs.io

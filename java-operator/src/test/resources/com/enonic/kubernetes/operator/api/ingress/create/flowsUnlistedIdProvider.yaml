@@ -11,7 +11,7 @@ admissionRequest:
           enonic.cloud/ingress.cert.manage: "true"
           enonic.cloud/xp8.vhost.mapping.1.source: /
           enonic.cloud/xp8.vhost.mapping.1.target: /
-          enonic.cloud/xp8.vhost.mapping.1.idproviders: enonic-cloud
+          enonic.cloud/xp8.vhost.mapping.1.idProvider.enonic-cloud: default
           enonic.cloud/xp8.vhost.mapping.1.endpoint: management
           enonic.cloud/xp8.vhost.mapping.1.idProvider.system.flows: autologin
       spec:
@@ -34,4 +34,4 @@ admissionRequest:
                       port:
                         number: 4848
 
-assertException: "flows for id provider 'system' in 'enonic.cloud/xp8.vhost.mapping' annotation, which its idproviders do not list"
+assertException: "flows for id provider 'system' in 'enonic.cloud/xp8.vhost.mapping' annotation, which the mapping does not turn on"

@@ -11,7 +11,7 @@ admissionRequest:
           enonic.cloud/ingress.cert.manage: "true"
           enonic.cloud/xp8.vhost.mapping.1.source: /
           enonic.cloud/xp8.vhost.mapping.1.target: /
-          enonic.cloud/xp8.vhost.mapping.1.idproviders: enonic-cloud
+          enonic.cloud/xp8.vhost.mapping.1.idProvider.enonic-cloud: default
           enonic.cloud/xp8.vhost.mapping.1.endpoint: management
           enonic.cloud/xp8.vhost.mapping.1.context: |
             api rest.enabled=false

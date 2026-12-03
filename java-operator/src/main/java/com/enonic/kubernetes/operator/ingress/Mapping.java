@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 import org.jspecify.annotations.NullMarked;
@@ -12,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * A vhost mapping of an ingress.
  *
+ * @param idProviders the id providers the mapping turns on by key, each default or enabled, e.g. enonic-cloud -> default
  * @param endpoint the XP endpoint the mapping serves; unset, the web endpoint
  * @param allow    principals the mapping lets in, e.g. role:system.admin
  * @param flows    login flows by id provider key, e.g. enonic-cloud -> autologin,k8s
@@ -25,7 +27,7 @@ public record Mapping(
     @Nullable String host,
     String source,
     String target,
-    @Nullable String idProviders,
+    Map<String, String> idProviders,
     @Nullable String endpoint,
     @Nullable String allow,
     Map<String, String> flows,
@@ -37,6 +39,10 @@ public record Mapping(
     public static final String MANAGEMENT_ENDPOINT = "management";
 
     public static final String ID_PROVIDER = "idProvider";
+
+    public static final String DEFAULT = "default";
+
+    public static final String ENABLED = "enabled";
 
     public static final String FLOWS = "flows";
 
@@ -51,6 +57,7 @@ public record Mapping(
         Objects.requireNonNull( name, "name" );
         Objects.requireNonNull( source, "source" );
         Objects.requireNonNull( target, "target" );
+        idProviders = Collections.unmodifiableMap( new TreeMap<>( idProviders ) );
         flows = Map.copyOf( flows );
         authorizationServers = Map.copyOf( authorizationServers );
         context = Collections.unmodifiableMap( new LinkedHashMap<>( context ) );
