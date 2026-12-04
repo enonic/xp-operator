@@ -1,6 +1,6 @@
 [versions]
 fabric8 = "8.0.0"
-micronaut-gradle-plugin = "5.0.2"
+micronaut-gradle-plugin = "5.1.0"
 checkstyle = "14.3.0"
 junit = "6.1.3"
 
