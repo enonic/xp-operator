@@ -1,7 +1,5 @@
 package com.enonic.kubernetes.operator.xp8deployment;
 
-import java.time.Duration;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -14,19 +12,16 @@ import io.fabric8.kubernetes.client.dsl.MixedOperation;
 import io.fabric8.kubernetes.client.dsl.NonNamespaceOperation;
 import io.fabric8.kubernetes.client.dsl.ServiceAccountResource;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class NamespaceAccessTest
 {
-    private static final Duration POLL = Duration.ofMillis( 1 );
-
     private final KubernetesClient k8s = mock( KubernetesClient.class );
 
     @SuppressWarnings("unchecked")
@@ -44,42 +39,31 @@ class NamespaceAccessTest
     }
 
     @Test
-    void accessGrantedAfterRefusalsIsAwaited()
+    void listingTheNamespaceIsAccess()
     {
-        when( inNs.list( any( ListOptions.class ) ) ).thenThrow( refused( 403 ) )
-            .thenThrow( refused( 403 ) )
-            .thenReturn( new ServiceAccountList() );
+        when( inNs.list( any( ListOptions.class ) ) ).thenReturn( new ServiceAccountList() );
 
-        assertDoesNotThrow( () -> OperatorXp8DeploymentTemplate.awaitNamespaceAccess( k8s, "ns", Duration.ofSeconds( 5 ), POLL ) );
-
-        verify( inNs, times( 3 ) ).list( any( ListOptions.class ) );
+        assertTrue( OperatorXp8DeploymentTemplate.hasNamespaceAccess( k8s, "ns" ) );
     }
 
+    // The operator's RoleBinding is not effective yet.
     @Test
-    void otherFailuresAreNotRetried()
-    {
-        when( inNs.list( any( ListOptions.class ) ) ).thenThrow( refused( 500 ) );
-
-        final KubernetesClientException e = assertThrows( KubernetesClientException.class,
-                                                          () -> OperatorXp8DeploymentTemplate.awaitNamespaceAccess( k8s, "ns",
-                                                                                                                    Duration.ofSeconds( 5 ),
-                                                                                                                    POLL ) );
-
-        assertEquals( 500, e.getCode() );
-        verify( inNs, times( 1 ) ).list( any( ListOptions.class ) );
-    }
-
-    @Test
-    void refusalPastTheTimeoutIsThrown()
+    void aRefusalIsNoAccess()
     {
         when( inNs.list( any( ListOptions.class ) ) ).thenThrow( refused( 403 ) );
 
-        final KubernetesClientException e = assertThrows( KubernetesClientException.class,
-                                                          () -> OperatorXp8DeploymentTemplate.awaitNamespaceAccess( k8s, "ns",
-                                                                                                                    Duration.ofMillis( 20 ),
-                                                                                                                    POLL ) );
+        assertFalse( OperatorXp8DeploymentTemplate.hasNamespaceAccess( k8s, "ns" ) );
+    }
 
-        assertEquals( 403, e.getCode() );
+    @Test
+    void otherFailuresAreThrown()
+    {
+        when( inNs.list( any( ListOptions.class ) ) ).thenThrow( refused( 500 ) );
+
+        final KubernetesClientException e =
+            assertThrows( KubernetesClientException.class, () -> OperatorXp8DeploymentTemplate.hasNamespaceAccess( k8s, "ns" ) );
+
+        assertEquals( 500, e.getCode() );
     }
 
     private static KubernetesClientException refused( final int code )
