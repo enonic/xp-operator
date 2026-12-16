@@ -16,6 +16,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import io.fabric8.kubernetes.api.model.ListOptionsBuilder;
 import io.fabric8.kubernetes.api.model.Namespace;
+import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientException;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBinding;
 import io.fabric8.kubernetes.api.model.rbac.RoleBinding;
@@ -146,20 +147,21 @@ public class OperatorXp8DeploymentTemplate
                     .endSubject()
                     .build()
             ).create();
-            awaitNamespaceAccess( namespace );
+            awaitNamespaceAccess( clients.k8s(), namespace, NAMESPACE_ACCESS_TIMEOUT, NAMESPACE_ACCESS_POLL );
         }
     }
 
     // A new RoleBinding takes a moment to reach the API server's authorizer, and the templates applied right after
     // it would be refused. A refused event is not retried, so the deployment would never be rendered.
-    private void awaitNamespaceAccess( final String namespace )
+    static void awaitNamespaceAccess( final KubernetesClient k8s, final String namespace, final Duration timeout,
+                                      final Duration poll )
     {
-        final long deadline = System.nanoTime() + NAMESPACE_ACCESS_TIMEOUT.toNanos();
+        final long deadline = System.nanoTime() + timeout.toNanos();
         while ( true )
         {
             try
             {
-                clients.k8s().serviceAccounts().inNamespace( namespace ).list(
+                k8s.serviceAccounts().inNamespace( namespace ).list(
                     new ListOptionsBuilder().withLimit( 1L ).build() );
                 return;
             }
@@ -172,7 +174,7 @@ public class OperatorXp8DeploymentTemplate
             }
             try
             {
-                Thread.sleep( NAMESPACE_ACCESS_POLL.toMillis() );
+                Thread.sleep( poll.toMillis() );
             }
             catch ( InterruptedException e )
             {
