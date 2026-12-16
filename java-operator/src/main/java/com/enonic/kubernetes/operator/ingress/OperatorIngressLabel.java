@@ -9,6 +9,7 @@ import com.enonic.kubernetes.kubernetes.Searchers;
 import com.enonic.kubernetes.kubernetes.commands.K8sLogHelper;
 import com.enonic.kubernetes.operator.helpers.InformerEventHandler;
 
+import io.fabric8.kubernetes.api.model.ConfigMap;
 import io.fabric8.kubernetes.api.model.networking.v1.HTTPIngressPath;
 import io.fabric8.kubernetes.api.model.networking.v1.Ingress;
 import io.fabric8.kubernetes.api.model.networking.v1.IngressRule;
@@ -22,6 +23,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -51,6 +53,9 @@ public class OperatorIngressLabel
 
     @Inject
     Informers informers;
+
+    @Inject
+    OperatorXp8ConfigSync operatorXp8ConfigSync;
 
     @Override
     public void onApplicationEvent( ServerStartupEvent event )
@@ -137,8 +142,7 @@ public class OperatorIngressLabel
             .filter( inSameNamespaceAs( ingress ) )
             .filter( isDeleted().negate() )
             .filter( this::isVHostConfig )
-            .collect( Collectors.toMap( c -> c.getSpec().getNodeGroup(),
-                                        c -> c.getStatus() != null ? c.getStatus().getState() : Xp8ConfigStatus.State.PENDING ) );
+            .collect( Collectors.toMap( c -> c.getSpec().getNodeGroup(), this::loadedState ) );
 
         // Set all nodeGroups state
         if ( states.values().stream().anyMatch( s -> !s.equals( Xp8ConfigStatus.State.READY ) ) )
@@ -186,6 +190,35 @@ public class OperatorIngressLabel
                 return i;
             } );
         }
+    }
+
+    /**
+     * READY when XP has loaded the vhost config, the config holds the mappings of the namespace's ingresses, and its
+     * node groups' ConfigMaps hold the config: a config XP loaded before it had an ingress's mappings is no proof that
+     * the ingress is served.
+     */
+    Xp8ConfigStatus.State loadedState( final Xp8Config c )
+    {
+        final boolean ready = c.getStatus() != null && c.getStatus().getState() == Xp8ConfigStatus.State.READY;
+        return ready && Objects.equals( c.getSpec().getData(), operatorXp8ConfigSync.expectedData( c ) ) && inConfigMaps( c )
+            ? Xp8ConfigStatus.State.READY
+            : Xp8ConfigStatus.State.PENDING;
+    }
+
+    private boolean inConfigMaps( final Xp8Config c )
+    {
+        final String nodeGroupLabel = cfgStr( "operator.charts.values.labelKeys.nodeGroup" );
+        final String nodeGroup = c.getSpec().getNodeGroup();
+        final boolean allNodes = nodeGroup.equals( cfgStr( "operator.charts.values.allNodesKey" ) );
+        final List<ConfigMap> configMaps = searchers.configMap()
+            .stream()
+            .filter( inSameNamespaceAs( c ) )
+            .filter( isDeleted().negate() )
+            .filter( cm -> cm.getMetadata().getLabels() != null && cm.getMetadata().getLabels().containsKey( nodeGroupLabel ) )
+            .filter( cm -> allNodes || nodeGroup.equals( cm.getMetadata().getLabels().get( nodeGroupLabel ) ) )
+            .toList();
+        return !configMaps.isEmpty() && configMaps.stream()
+            .allMatch( cm -> cm.getData() != null && Objects.equals( cm.getData().get( c.getSpec().getFile() ), c.getSpec().getData() ) );
     }
 
     private boolean isVHostConfig( final Xp8Config c )

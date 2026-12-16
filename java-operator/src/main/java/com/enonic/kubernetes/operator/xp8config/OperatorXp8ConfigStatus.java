@@ -9,6 +9,8 @@ import com.enonic.kubernetes.kubernetes.commands.K8sLogHelper;
 import com.enonic.kubernetes.operator.helpers.InformerEventHandler;
 import io.fabric8.kubernetes.api.model.ConfigMap;
 import io.fabric8.kubernetes.api.model.Pod;
+import io.fabric8.kubernetes.client.informers.ResourceEventHandler;
+import com.enonic.kubernetes.operator.Operator;
 import io.micronaut.context.annotation.Value;
 import io.micronaut.context.event.ApplicationEventListener;
 import io.micronaut.runtime.server.event.ServerStartupEvent;
@@ -43,6 +45,9 @@ public class OperatorXp8ConfigStatus extends InformerEventHandler<Pod> implement
     Clients clients;
 
     @Inject
+    Operator operator;
+
+    @Inject
     Searchers searchers;
 
     @Inject
@@ -53,6 +58,32 @@ public class OperatorXp8ConfigStatus extends InformerEventHandler<Pod> implement
     @Override
     public void onApplicationEvent(ServerStartupEvent event) {
         listen(informers.podInformer());
+        operator.listen(informers.configMapInformer(), new ConfigMapUpdates());
+    }
+
+    // A node group's ConfigMap changes before its pods reload it, and nothing about the pods changes until they do:
+    // without this, a config whose ConfigMap changed would stay READY until the reload.
+    private final class ConfigMapUpdates implements ResourceEventHandler<ConfigMap> {
+        @Override
+        public void onAdd(ConfigMap cm) {
+            // Do nothing: a new ConfigMap has no lastUpdated yet
+        }
+
+        @Override
+        public void onUpdate(ConfigMap oldCm, ConfigMap newCm) {
+            if (isEnonicManaged().test(newCm) && !Objects.equals(lastUpdatedOf(oldCm), lastUpdatedOf(newCm))) {
+                handleNamespace(newCm.getMetadata().getNamespace());
+            }
+        }
+
+        @Override
+        public void onDelete(ConfigMap cm, boolean deletedFinalStateUnknown) {
+            // Do nothing
+        }
+    }
+
+    private String lastUpdatedOf(ConfigMap cm) {
+        return cm.getMetadata().getAnnotations() == null ? null : cm.getMetadata().getAnnotations().get(configMapUpdatedAnnotation);
     }
 
     @Override
@@ -79,7 +110,10 @@ public class OperatorXp8ConfigStatus extends InformerEventHandler<Pod> implement
             return;
         }
 
-        final String namespace = pod.getMetadata().getNamespace();
+        handleNamespace(pod.getMetadata().getNamespace());
+    }
+
+    private void handleNamespace(String namespace) {
         final Object lock = NAMESPACE_LOGS.computeIfAbsent(namespace, ns -> new Object());
 
         synchronized (lock) {

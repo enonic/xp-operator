@@ -5,7 +5,8 @@ import com.enonic.kubernetes.crd.v1.Xp8Config;
 import com.enonic.kubernetes.kubernetes.Clients;
 import com.enonic.kubernetes.kubernetes.Searchers;
 import com.enonic.kubernetes.kubernetes.commands.K8sLogHelper;
-import com.enonic.kubernetes.operator.Operator;
+import com.enonic.kubernetes.kubernetes.Informers;
+import com.enonic.kubernetes.operator.helpers.InformerEventHandler;
 import io.fabric8.kubernetes.api.model.networking.v1.HTTPIngressPath;
 import io.fabric8.kubernetes.api.model.networking.v1.Ingress;
 import io.fabric8.kubernetes.api.model.networking.v1.IngressRule;
@@ -26,7 +27,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static com.enonic.kubernetes.common.Configuration.cfgBool;
-import static com.enonic.kubernetes.common.Configuration.cfgLong;
 import static com.enonic.kubernetes.common.Configuration.cfgStr;
 import static com.enonic.kubernetes.kubernetes.Predicates.inNamespace;
 import static com.enonic.kubernetes.kubernetes.Predicates.inSameNamespaceAs;
@@ -38,6 +38,7 @@ import static java.util.stream.Collectors.groupingBy;
  */
 @Singleton
 public class OperatorXp8ConfigSync
+    extends InformerEventHandler<Xp8Config>
     implements Runnable, ApplicationEventListener<ServerStartupEvent>
 {
     private static final Logger LOG = LoggerFactory.getLogger( OperatorXp8ConfigSync.class );
@@ -45,18 +46,47 @@ public class OperatorXp8ConfigSync
     private final SingleRun singleRun = new SingleRun( OperatorXp8ConfigSync.class.getSimpleName() );
 
     @Inject
-    Operator operator;
-
-    @Inject
     Clients clients;
 
     @Inject
     Searchers searchers;
 
+    @Inject
+    Informers informers;
+
     @Override
     public void onApplicationEvent( ServerStartupEvent event )
     {
-        operator.schedule( cfgLong( "operator.tasks.sync.interval" ), this );
+        listen( informers.xp8ConfigInformer() );
+        scheduleSync( this );
+    }
+
+    // A deployment's vhost config is created after its ingresses, and the sync that follows rendering can run before
+    // the informer has it: synced once it is there, it has the mappings from the start instead of a sync later.
+    @Override
+    protected void onNewAdd( final Xp8Config newResource )
+    {
+        if ( isVHostConfig( newResource ) )
+        {
+            handle( newResource.getMetadata().getNamespace() );
+        }
+    }
+
+    @Override
+    public void onUpdate( final Xp8Config oldResource, final Xp8Config newResource )
+    {
+        // Its own edits; ingress changes are handled by OperatorIngress
+    }
+
+    @Override
+    public void onDelete( final Xp8Config oldResource, final boolean deletedFinalStateUnknown )
+    {
+        // Do nothing
+    }
+
+    private static boolean isVHostConfig( final Xp8Config config )
+    {
+        return Objects.equals( config.getSpec().getFile(), cfgStr( "operator.charts.values.files.vhosts" ) );
     }
 
     @Override
@@ -117,18 +147,7 @@ public class OperatorXp8ConfigSync
 
     private void handle( final String namespace, final Xp8Config xp8Config )
     {
-        // Create a list ['all', '<nodeGroup>']
-        List<String> nodeGroups = Arrays.asList( cfgStr( "operator.charts.values.allNodesKey" ), xp8Config.getSpec().getNodeGroup() );
-
-        // Collect all relevant ingresses
-        List<Ingress> ingresses = searchers.ingress().stream().
-            filter( inSameNamespaceAs( xp8Config ) ).
-            filter( isDeleted().negate() ).
-            filter( ingress -> hasMappingsWithNodeGroups( ingress, nodeGroups ) ).
-            collect( Collectors.toList() );
-
-        // Create new data
-        String data = createVHostData( ingresses, nodeGroups );
+        final String data = expectedData( xp8Config );
 
         // Update if needed
         if (!Objects.equals( xp8Config.getSpec().getData(), data )) {
@@ -141,6 +160,24 @@ public class OperatorXp8ConfigSync
                 return c;
             } );
         }
+    }
+
+    /**
+     * The data a vhost config has when it holds the mappings of every ingress in its namespace for its node group.
+     */
+    public String expectedData( final Xp8Config xp8Config )
+    {
+        // Create a list ['all', '<nodeGroup>']
+        List<String> nodeGroups = Arrays.asList( cfgStr( "operator.charts.values.allNodesKey" ), xp8Config.getSpec().getNodeGroup() );
+
+        // Collect all relevant ingresses
+        List<Ingress> ingresses = searchers.ingress().stream().
+            filter( inSameNamespaceAs( xp8Config ) ).
+            filter( isDeleted().negate() ).
+            filter( ingress -> hasMappingsWithNodeGroups( ingress, nodeGroups ) ).
+            collect( Collectors.toList() );
+
+        return createVHostData( ingresses, nodeGroups );
     }
 
     private boolean hasMappingsWithNodeGroups( final Ingress ingress, final List<String> nodeGroups )
