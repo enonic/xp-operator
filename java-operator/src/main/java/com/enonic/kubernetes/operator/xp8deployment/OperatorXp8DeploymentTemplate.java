@@ -10,16 +10,23 @@ import com.enonic.kubernetes.templates.values.ValueBuilder;
 import com.enonic.kubernetes.templates.values.Values;
 import com.enonic.kubernetes.kubernetes.Clients;
 import com.enonic.kubernetes.kubernetes.Informers;
+import com.enonic.kubernetes.kubernetes.Searchers;
+import com.enonic.kubernetes.common.TaskRunner;
 import com.enonic.kubernetes.operator.helpers.HandlerTemplate;
 import com.enonic.kubernetes.operator.ingress.OperatorXp8ConfigSync;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
+import io.fabric8.kubernetes.api.model.ListOptionsBuilder;
 import io.fabric8.kubernetes.api.model.Namespace;
+import io.fabric8.kubernetes.client.KubernetesClient;
+import io.fabric8.kubernetes.client.KubernetesClientException;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBinding;
 import io.fabric8.kubernetes.api.model.rbac.RoleBinding;
 import io.fabric8.kubernetes.api.model.rbac.RoleRef;
 import io.fabric8.kubernetes.api.model.rbac.RoleBindingBuilder;
 import io.micronaut.context.annotation.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import io.micronaut.context.event.ApplicationEventListener;
 import io.micronaut.runtime.server.event.ServerStartupEvent;
 
@@ -30,6 +37,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -51,6 +62,14 @@ public class OperatorXp8DeploymentTemplate
     extends HandlerTemplate<Xp8Deployment>
     implements ApplicationEventListener<ServerStartupEvent>
 {
+    private static final Logger LOG = LoggerFactory.getLogger( OperatorXp8DeploymentTemplate.class );
+
+    private static final Duration NAMESPACE_ACCESS_POLL = Duration.ofSeconds( 1 );
+
+    private static final int NAMESPACE_ACCESS_ATTEMPTS = 60;
+
+    private final Set<String> awaitingAccess = ConcurrentHashMap.newKeySet();
+
     @Inject
     @Named("v1/xp8deployment")
     Templator templator;
@@ -63,6 +82,12 @@ public class OperatorXp8DeploymentTemplate
 
     @Inject
     Clients clients;
+
+    @Inject
+    Searchers searchers;
+
+    @Inject
+    TaskRunner taskRunner;
 
     @Value("${operator.operator.name}")
     String operatorName;
@@ -88,18 +113,23 @@ public class OperatorXp8DeploymentTemplate
     @Override
     public void onNewAdd( final Xp8Deployment newResource )
     {
-        ensureNamespaceReady( newResource );
-        super.onNewAdd( newResource );
+        if ( ensureNamespaceReady( newResource ) )
+        {
+            super.onNewAdd( newResource );
+        }
     }
 
     @Override
     public void onUpdate( final Xp8Deployment oldResource, final Xp8Deployment newResource )
     {
-        ensureNamespaceReady( newResource );
-        super.onUpdate( oldResource, newResource );
+        if ( ensureNamespaceReady( newResource ) )
+        {
+            super.onUpdate( oldResource, newResource );
+        }
     }
 
-    private void ensureNamespaceReady( final Xp8Deployment resource )
+    // False when the operator cannot use the namespace yet; the deployment is then rendered once it can.
+    private boolean ensureNamespaceReady( final Xp8Deployment resource )
     {
         final String namespace = resource.getMetadata().getNamespace();
         final String managedLabelKey = cfgStr( "operator.charts.values.labelKeys.managed" );
@@ -139,6 +169,73 @@ public class OperatorXp8DeploymentTemplate
                     .endSubject()
                     .build()
             ).create();
+        }
+
+        if ( hasNamespaceAccess( clients.k8s(), namespace ) )
+        {
+            return true;
+        }
+        renderWhenAccessible( namespace, resource.getMetadata().getName(), 1 );
+        return false;
+    }
+
+    // A RoleBinding takes a moment to reach the API server's authorizer, and until then every request in the
+    // namespace is refused. A refused event is not retried, so the deployment is rendered from the task runner
+    // instead: waiting here would hold up the informer's other events, and a create held past maxAge is dropped.
+    private void renderWhenAccessible( final String namespace, final String name, final int attempt )
+    {
+        final String key = namespace + "/" + name;
+        if ( attempt == 1 && !awaitingAccess.add( key ) )
+        {
+            return;
+        }
+        taskRunner.scheduleOneTime( () -> {
+            try
+            {
+                final Optional<Xp8Deployment> current = searchers.xp8Deployment()
+                    .find( r -> namespace.equals( r.getMetadata().getNamespace() ) && name.equals( r.getMetadata().getName() ) );
+                if ( current.isEmpty() )
+                {
+                    awaitingAccess.remove( key );
+                }
+                else if ( hasNamespaceAccess( clients.k8s(), namespace ) )
+                {
+                    awaitingAccess.remove( key );
+                    handle( null, current.get() );
+                }
+                else if ( attempt < NAMESPACE_ACCESS_ATTEMPTS )
+                {
+                    renderWhenAccessible( namespace, name, attempt + 1 );
+                }
+                else
+                {
+                    awaitingAccess.remove( key );
+                    LOG.error( "Xp8Deployment '{}' not rendered: no access to its namespace after {} s", key,
+                               NAMESPACE_ACCESS_ATTEMPTS * NAMESPACE_ACCESS_POLL.toSeconds() );
+                }
+            }
+            catch ( RuntimeException e )
+            {
+                awaitingAccess.remove( key );
+                LOG.error( "Xp8Deployment '{}' not rendered", key, e );
+            }
+        }, NAMESPACE_ACCESS_POLL.toMillis(), TimeUnit.MILLISECONDS );
+    }
+
+    static boolean hasNamespaceAccess( final KubernetesClient k8s, final String namespace )
+    {
+        try
+        {
+            k8s.serviceAccounts().inNamespace( namespace ).list( new ListOptionsBuilder().withLimit( 1L ).build() );
+            return true;
+        }
+        catch ( KubernetesClientException e )
+        {
+            if ( e.getCode() == 403 )
+            {
+                return false;
+            }
+            throw e;
         }
     }
 
