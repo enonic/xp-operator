@@ -14,7 +14,9 @@ import com.enonic.kubernetes.operator.helpers.HandlerTemplate;
 import com.enonic.kubernetes.operator.ingress.OperatorXp8ConfigSync;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
+import io.fabric8.kubernetes.api.model.ListOptionsBuilder;
 import io.fabric8.kubernetes.api.model.Namespace;
+import io.fabric8.kubernetes.client.KubernetesClientException;
 import io.fabric8.kubernetes.api.model.rbac.ClusterRoleBinding;
 import io.fabric8.kubernetes.api.model.rbac.RoleBinding;
 import io.fabric8.kubernetes.api.model.rbac.RoleRef;
@@ -30,6 +32,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -51,6 +54,10 @@ public class OperatorXp8DeploymentTemplate
     extends HandlerTemplate<Xp8Deployment>
     implements ApplicationEventListener<ServerStartupEvent>
 {
+    private static final Duration NAMESPACE_ACCESS_TIMEOUT = Duration.ofSeconds( 30 );
+
+    private static final Duration NAMESPACE_ACCESS_POLL = Duration.ofMillis( 500 );
+
     @Inject
     @Named("v1/xp8deployment")
     Templator templator;
@@ -139,6 +146,39 @@ public class OperatorXp8DeploymentTemplate
                     .endSubject()
                     .build()
             ).create();
+            awaitNamespaceAccess( namespace );
+        }
+    }
+
+    // A new RoleBinding takes a moment to reach the API server's authorizer, and the templates applied right after
+    // it would be refused. A refused event is not retried, so the deployment would never be rendered.
+    private void awaitNamespaceAccess( final String namespace )
+    {
+        final long deadline = System.nanoTime() + NAMESPACE_ACCESS_TIMEOUT.toNanos();
+        while ( true )
+        {
+            try
+            {
+                clients.k8s().serviceAccounts().inNamespace( namespace ).list(
+                    new ListOptionsBuilder().withLimit( 1L ).build() );
+                return;
+            }
+            catch ( KubernetesClientException e )
+            {
+                if ( e.getCode() != 403 || System.nanoTime() > deadline )
+                {
+                    throw e;
+                }
+            }
+            try
+            {
+                Thread.sleep( NAMESPACE_ACCESS_POLL.toMillis() );
+            }
+            catch ( InterruptedException e )
+            {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException( "Interrupted waiting for access to namespace " + namespace, e );
+            }
         }
     }
 
