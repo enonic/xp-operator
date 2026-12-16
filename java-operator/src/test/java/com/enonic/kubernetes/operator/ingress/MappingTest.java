@@ -54,6 +54,35 @@ class MappingTest
     }
 
     @Test
+    void parseIdProvidersReadsIssuesFor()
+    {
+        final Mapping.IdProviderSettings settings = Mapping.parseIdProviders( """
+                                                                                  enonic-cloud=default
+                                                                                  enonic-cloud.issuesFor = https://env-mgmt.example.com, api
+                                                                                  system=enabled
+                                                                                  """ );
+
+        assertThat( settings.issuesFor() ).containsExactly( Map.entry( "enonic-cloud", "https://env-mgmt.example.com, api" ) );
+    }
+
+    @Test
+    void parseIdProvidersRejectsIssuesForOfAnIdProviderThatIsOff()
+    {
+        assertThatThrownBy( () -> Mapping.parseIdProviders( "system=default\nother.issuesFor=api" ) ).isInstanceOf(
+            IllegalArgumentException.class ).hasMessage( "id provider 'other' has settings but is not 'default' or 'enabled'" );
+    }
+
+    @Test
+    void parseIdProvidersRejectsEmptyIssuesForAndBackslash()
+    {
+        for ( String value : new String[]{"", "api\\"} )
+        {
+            assertThatThrownBy( () -> Mapping.parseIdProviders( "system=default\nsystem.issuesFor=" + value ) ).isInstanceOf(
+                IllegalArgumentException.class ).hasMessage( "issuesFor of id provider 'system' is empty or contains a backslash" );
+        }
+    }
+
+    @Test
     void parseContextRejectsRepeatedKey()
     {
         assertThatThrownBy( () -> Mapping.parseContext( "a=1\na=2" ) ).isInstanceOf( IllegalArgumentException.class )
