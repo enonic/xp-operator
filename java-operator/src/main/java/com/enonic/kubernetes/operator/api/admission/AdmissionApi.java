@@ -108,10 +108,11 @@ public class AdmissionApi
             Preconditions.checkArgument( dot > 0, String.format( "'%s' annotation is not '%s<MAPPING_NAME>.<KEY>'", key, vhostMapping ) );
             final String mapping = vhostMapping + rest.substring( 0, dot );
             Preconditions.checkArgument( !LEGACY_MAPPING_KEYS.contains( setting ) && !setting.startsWith( Mapping.FLOWS + "." ) &&
-                                             !setting.startsWith( Mapping.AUTHORIZATION_SERVER + "." ), String.format(
+                                             !setting.startsWith( Mapping.AUTHORIZATION_SERVER + "." ) &&
+                                             !setting.startsWith( Mapping.ISSUES_FOR + "." ), String.format(
                 "'%s' annotation is no longer read: list the id providers and their settings in '%s.%s', one '<IDPROVIDER>=%s|%s', " +
-                    "'<IDPROVIDER>.%s=...' or '<IDPROVIDER>.%s=...' per line", key, mapping, Mapping.ID_PROVIDER, Mapping.DEFAULT,
-                Mapping.ENABLED, Mapping.FLOWS, Mapping.AUTHORIZATION_SERVER ) );
+                    "'<IDPROVIDER>.%s=...', '<IDPROVIDER>.%s=...' or '<IDPROVIDER>.%s=...' per line", key, mapping, Mapping.ID_PROVIDER,
+                Mapping.DEFAULT, Mapping.ENABLED, Mapping.FLOWS, Mapping.AUTHORIZATION_SERVER, Mapping.ISSUES_FOR ) );
             Preconditions.checkArgument( MAPPING_KEYS.contains( setting ),
                                          String.format( "'%s' annotation is not one of %s", key, String.join( ", ", MAPPING_KEYS ) ) );
             Preconditions.checkArgument( annotations.containsKey( mapping + ".source" ),

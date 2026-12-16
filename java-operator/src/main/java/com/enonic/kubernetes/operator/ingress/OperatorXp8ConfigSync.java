@@ -94,7 +94,8 @@ public class OperatorXp8ConfigSync
                 Mapping.IdProviderSettings idProviders = Mapping.parseIdProviders( g.apply( Mapping.ID_PROVIDER ) );
                 result.add( new Mapping( name, g.apply( "host" ), g.apply( "source" ), g.apply( "target" ), idProviders.idProviders(),
                                             g.apply( "endpoint" ), g.apply( "allow" ), idProviders.flows(),
-                                            idProviders.authorizationServers(), Mapping.parseContext( g.apply( "context" ) ) ) );
+                                            idProviders.authorizationServers(), idProviders.issuesFor(),
+                                            Mapping.parseContext( g.apply( "context" ) ) ) );
             } catch (Exception e) {
                 LOG.warn( String.format( "Invalid vhost mappings on ingress '%s'", ingress.getMetadata().getName() ) );
             }
@@ -263,6 +264,10 @@ public class OperatorXp8ConfigSync
             if (authorizationServer != null) {
                 sb.append( String.format( "\nmapping.%s.idProvider.%s.authorizationServer=%s", m.name(), idProvider,
                                           authorizationServer ) );
+            }
+            String issuesFor = m.issuesFor().get( idProvider );
+            if (issuesFor != null) {
+                sb.append( String.format( "\nmapping.%s.idProvider.%s.issuesFor=%s", m.name(), idProvider, issuesFor ) );
             }
         }
         if (m.allow() != null) {

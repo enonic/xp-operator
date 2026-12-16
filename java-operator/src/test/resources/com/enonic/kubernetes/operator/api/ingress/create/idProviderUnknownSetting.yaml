@@ -35,4 +35,4 @@ admissionRequest:
                       port:
                         number: 4848
 
-assertException: "setting 'authorization-server' of id provider 'enonic-cloud' is not 'flows' or 'authorizationServer' in 'enonic.cloud/xp8.vhost.mapping' annotation 'enonic.cloud/xp8.vhost.mapping.1.idProvider'"
+assertException: "setting 'authorization-server' of id provider 'enonic-cloud' is not 'flows', 'authorizationServer' or 'issuesFor' in 'enonic.cloud/xp8.vhost.mapping' annotation 'enonic.cloud/xp8.vhost.mapping.1.idProvider'"

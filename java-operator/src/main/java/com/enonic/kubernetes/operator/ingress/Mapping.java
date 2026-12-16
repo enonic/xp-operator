@@ -22,6 +22,8 @@ import org.jspecify.annotations.Nullable;
  * @param flows    login flows by id provider key, e.g. enonic-cloud -> autologin,k8s
  * @param authorizationServers issuer URL of the authorization server by id provider key, for OAuth
  *                 discovery on a mapping that issues no tokens itself
+ * @param issuesFor audiences of other mappings by id provider key, which the id provider issues tokens for on
+ *                 this mapping, e.g. enonic-cloud -> https://env-mgmt.example.com
  * @param context  vhost context settings by key, e.g. api.rest.enabled -> false, in the order given
  */
 @NullMarked
@@ -35,6 +37,7 @@ public record Mapping(
     @Nullable String allow,
     Map<String, String> flows,
     Map<String, String> authorizationServers,
+    Map<String, String> issuesFor,
     Map<String, String> context )
 {
     private static final Pattern CONTEXT_KEY = Pattern.compile( "[^\\s=#!\\\\][^\\s=\\\\]*" );
@@ -55,6 +58,8 @@ public record Mapping(
 
     public static final String AUTHORIZATION_SERVER = "authorizationServer";
 
+    public static final String ISSUES_FOR = "issuesFor";
+
     public static final int WEB_PORT = 8080;
 
     public static final int MANAGEMENT_PORT = 4848;
@@ -67,6 +72,7 @@ public record Mapping(
         idProviders = Collections.unmodifiableMap( new TreeMap<>( idProviders ) );
         flows = Map.copyOf( flows );
         authorizationServers = Map.copyOf( authorizationServers );
+        issuesFor = Map.copyOf( issuesFor );
         context = Collections.unmodifiableMap( new LinkedHashMap<>( context ) );
     }
 
@@ -106,7 +112,8 @@ public record Mapping(
         return context;
     }
 
-    public record IdProviderSettings(Map<String, String> idProviders, Map<String, String> flows, Map<String, String> authorizationServers)
+    public record IdProviderSettings(Map<String, String> idProviders, Map<String, String> flows, Map<String, String> authorizationServers,
+                                     Map<String, String> issuesFor)
     {
     }
 
@@ -115,9 +122,10 @@ public record Mapping(
         final Map<String, String> idProviders = new TreeMap<>();
         final Map<String, String> flows = new TreeMap<>();
         final Map<String, String> authorizationServers = new TreeMap<>();
+        final Map<String, String> issuesFor = new TreeMap<>();
         if ( value == null )
         {
-            return new IdProviderSettings( idProviders, flows, authorizationServers );
+            return new IdProviderSettings( idProviders, flows, authorizationServers, issuesFor );
         }
         final Set<String> keys = new HashSet<>();
         for ( String line : value.split( "\\R" ) )
@@ -155,15 +163,25 @@ public record Mapping(
             {
                 case FLOWS -> flows.put( idProvider, setting );
                 case AUTHORIZATION_SERVER -> authorizationServers.put( idProvider, setting );
+                case ISSUES_FOR ->
+                {
+                    if ( setting.isEmpty() || setting.contains( "\\" ) )
+                    {
+                        throw new IllegalArgumentException(
+                            String.format( "%s of id provider '%s' is empty or contains a backslash", ISSUES_FOR, idProvider ) );
+                    }
+                    issuesFor.put( idProvider, setting );
+                }
                 default -> throw new IllegalArgumentException(
-                    String.format( "setting '%s' of id provider '%s' is not '%s' or '%s'", name, idProvider, FLOWS, AUTHORIZATION_SERVER ) );
+                    String.format( "setting '%s' of id provider '%s' is not '%s', '%s' or '%s'", name, idProvider, FLOWS,
+                                   AUTHORIZATION_SERVER, ISSUES_FOR ) );
             }
         }
         if ( idProviders.values().stream().filter( DEFAULT::equals ).count() > 1 )
         {
             throw new IllegalArgumentException( String.format( "more than one id provider is '%s'", DEFAULT ) );
         }
-        for ( String idProvider : concat( flows.keySet(), authorizationServers.keySet() ) )
+        for ( String idProvider : concat( concat( flows.keySet(), authorizationServers.keySet() ), issuesFor.keySet() ) )
         {
             if ( !idProviders.containsKey( idProvider ) )
             {
@@ -171,7 +189,7 @@ public record Mapping(
                     String.format( "id provider '%s' has settings but is not '%s' or '%s'", idProvider, DEFAULT, ENABLED ) );
             }
         }
-        return new IdProviderSettings( idProviders, flows, authorizationServers );
+        return new IdProviderSettings( idProviders, flows, authorizationServers, issuesFor );
     }
 
     private static void checkIdProviderName( final String idProvider )
@@ -191,7 +209,7 @@ public record Mapping(
 
     public Mapping withHost( final String host )
     {
-        return new Mapping( name, host, source, target, idProviders, endpoint, allow, flows, authorizationServers, context );
+        return new Mapping( name, host, source, target, idProviders, endpoint, allow, flows, authorizationServers, issuesFor, context );
     }
 
     /**

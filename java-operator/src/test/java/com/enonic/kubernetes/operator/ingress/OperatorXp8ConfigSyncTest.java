@@ -85,6 +85,26 @@ class OperatorXp8ConfigSyncTest
     }
 
     @Test
+    void webMappingWithIssuesFor()
+    {
+        Mapping m = single( Map.of( P + "host", "env.example.com", P + "source", "/", P + "target", "/admin", P + "idProvider", """
+            enonic-cloud=default
+            enonic-cloud.flows=login,logout,device,code,register
+            enonic-cloud.issuesFor=https://env-mgmt.example.com
+            """ ) );
+
+        assertEquals( """
+
+
+                          mapping.admin-1.host=env.example.com
+                          mapping.admin-1.source=/
+                          mapping.admin-1.target=/admin
+                          mapping.admin-1.idProvider.enonic-cloud=default
+                          mapping.admin-1.idProvider.enonic-cloud.flows=login,logout,device,code,register
+                          mapping.admin-1.idProvider.enonic-cloud.issuesFor=https://env-mgmt.example.com""", render( m ) );
+    }
+
+    @Test
     void managementMappingWithContext()
     {
         Mapping m = single( Map.of( P + "host", "env-mgmt.example.com", P + "source", "/", P + "target", "/", P + "endpoint", "management",
